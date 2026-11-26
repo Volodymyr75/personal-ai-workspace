@@ -645,6 +645,7 @@ ADR-001–011 below are design summaries, not claims that separate ADR files or 
 - **[ADR-019](docs/adr/ADR-019-campaign-evidence.md)**: M1.4 campaign evidence selects one source, computes bounded paired metrics and preserves row provenance and missing-date limitations without AI calls.
 - **[ADR-020](docs/adr/ADR-020-search-evidence-and-coverage.md)**: M1.4 keyword/query evidence preserves separate report grains and computes traceable within-report coverage without inventing undisclosed attribution.
 - **[ADR-021](docs/adr/ADR-021-local-one-off-interpretation.md)**: Owner-authorized one-off local Ministral interpretation experiment precedes history/automation integration; typed provider and cited reports do not replace full agent/API/Worker delivery.
+- **[ADR-022](docs/adr/ADR-022-groq-one-off-analysis.md)**: Explicit Groq option for repeatable one-off Google Ads analysis from three CSVs with local evidence preview.
 
 ## 18. Source and licensing references
 

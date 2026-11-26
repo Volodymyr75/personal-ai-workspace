@@ -42,7 +42,7 @@ Implementation sequence completed:
 
 | Milestone | Scope | Status |
 | --- | --- | --- |
-| M1 | Durable runs, validated CSV uploads, deterministic reports/charts, then model interpretation | M1.1–M1.3 implemented; local M1.5 trial completed, full agent/API integration pending |
+| M1 | Durable runs, validated CSV uploads, deterministic reports/charts, then model interpretation | M1.1–M1.3 implemented; one-off Groq CLI implemented, full agent/API integration pending |
 | M2 | Responsive English web workflow, history, results and error states | Not started |
 | M3 | Authenticated, idempotent n8n integration and reproducible core MVP | Not started |
 | M4 | Owner-only online deployment, targeted release checks, storage and backup/restore | Not started |
@@ -257,3 +257,9 @@ Next slice: agree batch identity/account assertion, period/currency compatibilit
 - Private report and quality review are under ignored `artifacts/one-off/ministral-3b-real-2026-11-21-02/`; baseline and first rejected response under `...-01/`. No private outputs/fixtures committed. Public documentation includes reproducible synthetic dry-run/live commands and observed limitations.
 - Added 21 offline/mock cases: 249 native unit tests, 295 Docker/PostgreSQL tests, Ruff lint/format, strict mypy backend/four CLIs, Gitleaks and `git diff --check` passed. Synthetic prepare-only/no-overwrite smoke passed. Existing Starlette warning is nonblocking. Remote CI not run for current uncommitted changes.
 - Next: discuss this quality result before another model experiment. A larger Mistral/native Metal comparison and confirmed services/geography are possible explicit next scopes. No automated account actions, cloud API, historical merge or scheduled collection is authorized/implemented by this slice; full M1 remains incomplete.
+
+### M1.5 repeatable Groq one-off analysis — 2026-11-26
+
+- The owner accepted the comparison quality for manual reports and selected GPT-OSS 120B on Groq Free. Revisit model and pricing after using the workflow on new reports.
+- The standard CLI exposes `--provider groq` and requires a campaign, keyword and search-term export. It accepts normal partial query coverage and keeps account metadata and source identifiers local. `--prepare-only` previews the exact facts, including permitted campaign/keyword/query text.
+- Save cited JSON/Markdown and available request metadata after one call; quota, billing and API errors end the run. ADR-022 records the provider and privacy contract. Scheduling, history and API/Worker integration remain separate.

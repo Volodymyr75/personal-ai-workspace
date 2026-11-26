@@ -1,6 +1,7 @@
 .DS_Store
 .env
 .env.*
+/key.txt
 !.env.example
 .tools/
 .venv/

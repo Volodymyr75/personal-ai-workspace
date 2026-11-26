@@ -23,6 +23,7 @@ from paw.domain.google_ads_interpretation import (
     InterpretationRequest,
     InterpretationResponse,
 )
+from paw.infrastructure.llm.groq import GROQ_MODEL, GROQ_URL, GroqProvider, validate_groq_evidence
 from paw.infrastructure.llm.ollama import MODEL_DIGEST, OllamaProvider
 
 SPEC = GoogleAdsBatchSpec(UUID(int=1), "synthetic-account", date(2026, 11, 1), date(2026, 11, 7))
@@ -94,6 +95,89 @@ def response():
         ],
         "limitations": ["This is a test double, not a live model analysis."],
     }
+
+
+def test_groq_sends_only_projected_facts_to_fixed_endpoint():
+    package = prepared()
+    validate_groq_evidence(package["payload"], SPEC.account_ref)
+    requests = []
+
+    def handler(request):
+        requests.append(request)
+        assert str(request.url) == GROQ_URL
+        assert request.method == "POST"
+        assert request.headers["Authorization"] == "Bearer gsk_test_fixture"
+        body = json.loads(request.content)
+        assert body["model"] == GROQ_MODEL
+        assert "tools" not in body
+        evidence = body["messages"][1]["content"]
+        assert json.loads(evidence) == json.loads(json.dumps(package["payload"]))
+        for private_value in (
+            SPEC.account_ref,
+            "PRIVATE RAW NOTE",
+            "campaign_summary.csv",
+            "row_ids",
+            "source_id",
+            "gsk_test_fixture",
+        ):
+            assert private_value not in request.content.decode()
+        schema = body["response_format"]["json_schema"]
+        assert schema["strict"] is True
+        refs = schema["schema"]["properties"]["findings"]["items"]["properties"]["fact_ids"]
+        assert refs["minItems"] == 1
+        assert "F001" in refs["items"]["enum"]
+        return httpx.Response(
+            200,
+            json={
+                "id": "mock-call",
+                "model": GROQ_MODEL,
+                "choices": [
+                    {"message": {"content": json.dumps(response())}, "finish_reason": "stop"}
+                ],
+                "usage": {"prompt_tokens": 200, "completion_tokens": 60},
+            },
+        )
+
+    report = interpret_one_off(
+        package, GroqProvider(api_key="gsk_test_fixture", transport=httpx.MockTransport(handler))
+    )
+    assert len(requests) == 1
+    assert report["model"]["provider_request_id"] == "mock-call"
+    assert report["model"]["input_tokens"] == 200
+    assert report["model"]["estimated_cost_usd"] is None
+
+
+@pytest.mark.parametrize("value", ["Private SYNTHETIC-ACCOUNT text", "Google Ads 123-456-7890"])
+def test_groq_preflight_flags_possible_identifiers_in_source_text(value):
+    with pytest.raises(InputError, match="groq_evidence_contains_possible_identifier"):
+        validate_groq_evidence({"facts": [{"search_term": value}]}, SPEC.account_ref)
+
+
+@pytest.mark.parametrize(
+    ("status", "code"),
+    [
+        (401, "groq_authentication_failed"),
+        (402, "groq_billing_required"),
+        (429, "groq_rate_limit_exceeded"),
+        (307, "groq_http_error"),
+        (400, "groq_structured_output_failed"),
+    ],
+)
+def test_groq_never_retries_or_follows_redirects_on_failure(status, code):
+    requests = []
+
+    def handler(request):
+        requests.append(request)
+        return httpx.Response(
+            status,
+            headers={"Location": "https://example.invalid"},
+            json={"error": {"code": "json_validate_failed"}},
+        )
+
+    provider = GroqProvider(api_key="gsk_test_fixture", transport=httpx.MockTransport(handler))
+    with pytest.raises(InputError, match=code):
+        interpret_one_off(prepared(), provider)
+    assert len(requests) == 1
 
 
 class FakeProvider:

@@ -300,6 +300,44 @@ No API/DB/Worker/model calls occur, and evidence creation does not submit data.
 For native checks from `backend`, include `../scripts/build_google_ads_search_evidence.py`
 in Ruff check/format and `MYPYPATH=src .venv/bin/mypy` commands. CI includes these checks.
 
+## One-off Google Ads analysis with Groq
+
+From the repository root, use one campaign CSV, one keyword CSV and one search-term
+CSV scoped to the same campaign selection. A daily campaign export may also include
+dates outside the interval; only requested dates are used. The two search exports
+and any campaign summary must match the requested interval exactly. Missing Google
+query detail is valid; coverage metrics describe the available rows.
+
+Run on a Groq Free project with GPT-OSS 120B (`openai/gpt-oss-120b`). The CLI makes
+one request to Groq. A quota, billing or authentication error ends the run. Keep the
+key in a private file containing either the key alone or `GROQ_API_KEY=...`.
+Alternatively, export `GROQ_API_KEY` in the shell and omit the key-file flag.
+
+```sh
+backend/.venv/bin/python scripts/analyze_google_ads_once.py \
+  --provider groq --groq-key-file key.txt \
+  --account-ref synthetic-account \
+  --period-start 2026-11-01 --period-end 2026-11-07 \
+  --source campaign_daily=examples/google_ads_campaign_daily_synthetic.csv \
+  --source search_keywords=examples/google_ads_search_keywords_synthetic.csv \
+  --source search_terms=examples/google_ads_search_terms_synthetic.csv \
+  --output-dir artifacts/one-off/groq-synthetic-check
+```
+
+Use `--prepare-only` with a separate output directory to inspect the exact evidence
+in `prepared.json` under `payload`. Preparation needs neither a key nor a network
+connection. The request sends the payload, analysis instructions and output schema.
+Account metadata, source provenance, CSV files and raw cells outside the selected
+projection stay local. Campaign and ad group labels, selected keywords and queries
+are sent as text. If those fields include an account name or IDs, remove them before
+sending. The preflight flags occurrences of the supplied account reference and
+identifier-like numbers in text; review the preview for other embedded identifiers.
+For supplied business context (`--service`, `--geography`), use shareable text.
+
+Results are in `report.md` and `report.json`. The run also records the model's
+answer, available token usage and elapsed time. Review recommendations against the
+calculated facts before changing a campaign. See [ADR-022](adr/ADR-022-groq-one-off-analysis.md).
+
 ## One-off local AI experiment (Ministral 3 3B)
 
 This owner-authorized experiment uses a local open-weight model, no paid API or key.
@@ -339,8 +377,8 @@ without invoking a model (the service need not be running). Optional `--service`
 remains unknown. The fixed objective is traffic-quality review, not conversion/ROI
 optimization. A supplied campaign name does not prove which services are offered.
 
-Exactly one campaign CSV is required; select its type explicitly. Search profiles are
-optional and limited to one each. Daily campaign data filters to requested dates;
+For Ollama, exactly one campaign CSV is required; select its type explicitly. Search
+profiles are optional and limited to one each. Daily campaign data filters to requested dates;
 aggregate periods must match. This is a self-contained package, not history merging.
 All campaigns (<=20) are represented. Search details are selected by highest observed
 cost, <=15 per profile, with counts of included/omitted rows. Coverage facts still use
